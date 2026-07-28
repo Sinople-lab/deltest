@@ -1,9 +1,18 @@
-const ENDPOINT = "https://nyc.cloud.appwrite.io/v1";
-const PROJECT_ID = "6a63e18100085b593580";
+import {
+    Client,
+    Databases,
+    Query
+} from "https://cdn.jsdelivr.net/npm/appwrite@17.0.0/+esm";
+
+const client = new Client()
+    .setEndpoint("https://nyc.cloud.appwrite.io/v1")
+    .setProject("6a63e18100085b593580");
+
+const databases = new Databases(client);
+
 const DATABASE_ID = "6a63e1ae0013c0f82c8e";
 const COLLECTION_ID = "shelly";
 
-const apiKeyEl = null;
 const idValueEl = document.getElementById("idValue");
 const locationValueEl = document.getElementById("locationValue");
 const searchBtn = document.getElementById("searchBtn");
@@ -33,50 +42,11 @@ function log(message) {
     logEl.textContent = `[${stamp}] ${message}\n` + logEl.textContent;
 }
 
-function headers(json = true) {
-    const h = {
-        "X-Appwrite-Project": PROJECT_ID,
-    };
-    if (json) h["Content-Type"] = "application/json";
-    return h;
-}
-
-function buildQueries() {
-    const queries = [];
-    const idVal = idValueEl.value.trim();
-    const locVal = locationValueEl.value.trim();
-    if (idVal) queries.push(`equal("id","${idVal.replace(/"/g, '\\"')}")`);
-    if (locVal) queries.push(`equal("location","${locVal.replace(/"/g, '\\"')}")`);
-    return queries;
-}
-
-async function fetchDocuments(queries) {
-    const url = new URL(`${ENDPOINT}/databases/${DATABASE_ID}/collections/${COLLECTION_ID}/documents`);
-    queries.forEach((q) => url.searchParams.append("queries[]", q));
-    url.searchParams.append("limit", "5000");
-
-    const res = await fetch(url, { method: "GET", headers: headers() });
-    const body = await res.json();
-    if (!res.ok) {
-        throw new Error(body?.message || `Request failed (${res.status})`);
-    }
-    return body.documents || [];
-}
-
-async function deleteDocument(docId) {
-    const url = `${ENDPOINT}/databases/${DATABASE_ID}/collections/${COLLECTION_ID}/documents/${encodeURIComponent(docId)}`;
-    const res = await fetch(url, { method: "DELETE", headers: headers(false) });
-    if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body?.message || `Delete failed (${res.status})`);
-    }
-}
-
 function renderMatches() {
     matchList.innerHTML = "";
     matchedDocs.forEach((doc) => {
     const li = document.createElement("li");
-    li.innerHTML = `<strong>$${doc.$id}</strong> &middot; id: ${doc.id ?? "—"} &middot; location: ${doc.location ?? "—"}`;
+    li.innerHTML = `<strong>${doc.id}</strong> &middot; id: ${doc.id ?? "—"} &middot; location: ${doc.location ?? "—"}`;
         matchList.appendChild(li);
     });
     matchSummary.textContent =
@@ -87,70 +57,84 @@ function renderMatches() {
 
 searchBtn.addEventListener("click", async () => {
     clearStatus();
-    const queries = buildQueries();
+    const queries = [];
 
+    if (idValueEl.value.trim()) {
+        queries.push(Query.equal("id", idValueEl.value.trim()));
+    }
+    if (locationValueEl.value.trim()) {
+        queries.push(Query.equal("location", locationValueEl.value.trim()));
+    }
     if (queries.length === 0) {
-        setStatus("warning", "Enter at least one value for id or location.");
+        setStatus("warning", "Enter at least one value.");
         return;
     }
-
     searchBtn.disabled = true;
-    setStatus("info", "Searching for matching rows...");
-    log(`Searching with queries: ${queries.join(", ")}`);
 
     try {
-        matchedDocs = await fetchDocuments(queries);
-        log(`Found ${matchedDocs.length} matching row(s).`);
+        const response = await databases.listDocuments(
+            DATABASE_ID,
+            COLLECTION_ID,
+            queries
+        );
+
+        matchedDocs = response.documents;
         renderMatches();
         resultsCard.classList.remove("hidden");
-        if (matchedDocs.length === 0) {
-            setStatus("warning", "No rows matched. Nothing to delete.");
-        } else {
-            setStatus("info", `Found ${matchedDocs.length} row(s). Review and confirm deletion below.`);
-        }
-    } catch (err) {
-        log(`Search error: ${err.message}`);
-        setStatus("error", `Search failed: ${err.message}`);
-    } finally {
+
+        setStatus(
+            matchedDocs.length
+                ? "success"
+                : "warning",
+            `${matchedDocs.length} matching document(s).`
+        );
+        log(`Found ${matchedDocs.length} documents.`);
+    }
+    catch (err) {
+        console.error(err);
+        log(err.message);
+        setStatus("error", err.message);
+    }
+    finally {
         searchBtn.disabled = false;
     }
 });
 
 deleteBtn.addEventListener("click", async () => {
-    if (matchedDocs.length === 0) return;
-    const confirmed = window.confirm(
-        `Delete ${matchedDocs.length} row(s) from the "${COLLECTION_ID}" collection? This cannot be undone.`
-    );
-    if (!confirmed) return;
+
+    if (!matchedDocs.length)
+        return;
+    if (!confirm(`Delete ${matchedDocs.length} document(s)?`))
+        return;
 
     deleteBtn.disabled = true;
-    setStatus("info", `Deleting ${matchedDocs.length} row(s)...`);
-    log(`Starting deletion of ${matchedDocs.length} row(s).`);
+    let deleted = 0;
 
-    let ok = 0;
-    let fail = 0;
     for (const doc of matchedDocs) {
         try {
-            await deleteDocument(doc.id);
-            ok++;
-            log(`Deleted $${doc.id}`);
-        } catch (err) {
-            fail++;
-            log(`Failed to delete $${doc.id}: ${err.message}`);
+            await databases.deleteDocument(
+                DATABASE_ID,
+                COLLECTION_ID,
+                doc.$id
+            );
+            deleted++;
+            log(`Deleted ${doc.id}`);
+        }
+        catch (err) {
+            log(`Couldn't delete ${doc.id}`);
+            console.error(err);
         }
     }
 
-    deleteBtn.disabled = false;
     matchedDocs = [];
     renderMatches();
     resultsCard.classList.add("hidden");
+    deleteBtn.disabled = false;
 
-    if (fail === 0) {
-        setStatus("success", `Deleted ${ok} row(s) successfully.`);
-    } else {
-        setStatus("warning", `Deleted ${ok} row(s); ${fail} failed. See log for details.`);
-    }
-    log(`Deletion complete. ${ok} ok, ${fail} failed.`);
+    setStatus(
+        "success",
+        `${deleted} document(s) deleted.`
+    );
 });
 
 cancelBtn.addEventListener("click", () => {
@@ -168,4 +152,4 @@ resetBtn.addEventListener("click", () => {
     idValueEl.focus();
 });
 
-log("Ready. Enter your API key and the id/location values to find rows.");
+log("Ready. Enter an id or location to search for documents.");
