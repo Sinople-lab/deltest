@@ -131,12 +131,12 @@ deleteBtn.addEventListener("click", async () => {
     let fail = 0;
     for (const doc of matchedDocs) {
         try {
-            await deleteDocument(doc.$id);
+            await deleteDocument(doc.id);
             ok++;
-            log(`Deleted $${doc.$id}`);
+            log(`Deleted $${doc.id}`);
         } catch (err) {
             fail++;
-            log(`Failed to delete $${doc.$id}: ${err.message}`);
+            log(`Failed to delete $${doc.id}: ${err.message}`);
         }
     }
 
