@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Appwrite Deleter</title>
+    <script type="module" src="./main.js" defer></script>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+
+  <body>
+    <div class="container">
+      <header>
+        <h1>Eliminar dispositivo</h1>
+        <p class="subtitle">Buscar por <code>id</code> & <code>ubicacion</code>,  y borrar coincidencias.</p>
+      </header>
+
+      <div id="status" class="status"></div>
+
+      <section class="card">
+        <h2>Seleccionar keys</h2>
+        <div class="field">
+          <label for="idValue">id</label>
+          <input id="idValue" type="text" placeholder="ID de dispositivo" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="locationValue">Ubicacion</label>
+          <input id="locationValue" type="text" placeholder="Ubicacion" autocomplete="off" />
+          <p class="hint">Deja un campo vacio para saltar ese filtro. Almenos uno es requerido.</p>
+        </div>
+        <div class="actions">
+          <button id="searchBtn" class="btn-primary">Buscar coincidencias</button>
+          <button id="resetBtn" class="btn-ghost">Limpiar</button>
+        </div>
+      </section>
+
+      <section id="resultsCard" class="card hidden">
+        <h2>3. Revisar &amp; borrar</h2>
+        <p class="hint" id="matchSummary"></p>
+        <ul id="matchList" class="match-list"></ul>
+        <div class="actions">
+          <button id="deleteBtn" class="btn-danger">Borrar todas las coincidencias</button>
+          <button id="cancelBtn" class="btn-ghost">Cancelar</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Registro de actividad</h2>
+        <div id="log" class="log"></div>
+      </section>
+
+      <footer>Martin Carballo Flores</footer>
+    </div>
+  </body>
+</html>
